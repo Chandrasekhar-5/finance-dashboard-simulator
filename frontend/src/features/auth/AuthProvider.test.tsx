@@ -17,6 +17,7 @@ vi.mock('@/lib/api', () => ({
 }))
 
 const mockedApi = vi.mocked(api)
+const mockedRefresh = vi.mocked((await import('@/lib/api')).refreshAccessToken)
 
 const USER: User = { id: 'user-1', email: 'a@b.com', firstName: 'Ada', lastName: 'Lovelace' }
 
@@ -42,6 +43,7 @@ function renderProvider() {
 describe('AuthProvider', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockedRefresh.mockResolvedValue('token-abc')
   })
 
   it('loads the user on mount when a refresh token is valid', async () => {
@@ -107,7 +109,12 @@ describe('AuthProvider', () => {
 
       function LoginProbe() {
         const { login } = useAuth()
-        return <button onClick={() => void login('a@b.com', 'pw')}>do-login</button>
+        return (
+          <div>
+            <span data-testid="user">{useAuth().user?.firstName ?? 'none'}</span>
+            <button onClick={() => void login('a@b.com', 'pw')}>do-login</button>
+          </div>
+        )
       }
 
       render(

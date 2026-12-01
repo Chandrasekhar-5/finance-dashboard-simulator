@@ -14,8 +14,6 @@ vi.mock('@/lib/api', () => ({
 
 const mockedApi = vi.mocked(api)
 
-const USER = { id: 'user-1', email: 'a@b.com', firstName: 'Ada', lastName: 'Lovelace' }
-
 function makeAccount(id: string, balance: string, currency: string, status: Account['status'] = 'ACTIVE'): Account {
   return {
     id,
@@ -151,7 +149,8 @@ describe('DashboardPage', () => {
 
     renderDashboard()
 
-    await screen.findByText(/CHECKING •••• 1111/i)
+    // Wait for accounts to render first (before any transaction promise settles).
+    await screen.findAllByText(/CHECKING •••• 1111/i)
     await userEvent.click(screen.getByRole('button', { name: /SAVINGS •••• 2222/i }))
 
     // Current account (usd) resolves first; stale INR resolves later.

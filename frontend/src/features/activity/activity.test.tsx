@@ -95,13 +95,14 @@ describe('ActivityPage', () => {
   })
 
   it('clears stale errors when the filter changes', async () => {
-    // First load fails; second (after filter change) succeeds.
+    // Initial mount load fails; the Incoming filter load succeeds.
     mockedApi.transactionHistoryPage
-      .mockResolvedValueOnce(page([]))
-      .mockImplementationOnce(() => Promise.reject(new Error('boom')))
+      .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValue(page([makeTxn('t1')]))
 
     await renderAndWaitForAccounts()
+    expect(await screen.findByText('boom')).toBeInTheDocument()
+
     await userEvent.click(screen.getByRole('button', { name: 'Incoming' }))
 
     // The filter change cleared the error and loaded the new filter's data.
@@ -146,17 +147,15 @@ describe('ActivityPage', () => {
     const slowAll = deferred<TransactionHistoryResponse>()
     const fastIncoming = deferred<TransactionHistoryResponse>()
 
-    mockedApi.transactionHistoryPage.mockImplementation(input => {
-      void input
-      return Promise.resolve(page([makeTxn('never-resolved')]))
-    })
+    // Initial mount load resolves empty so the empty state renders.
+    mockedApi.transactionHistoryPage.mockResolvedValue(page([]))
 
     await renderAndWaitForAccounts()
-    await screen.findByText(/no transactions/i)
+    await screen.findByText(/no transactions for this account yet/i)
 
     // Re-wire the mocks with deferred promises for the two filter loads.
     mockedApi.transactionHistoryPage.mockReset()
-    mockedApi.transactionHistoryPage.mockImplementation((accountId: string, params) => {
+    mockedApi.transactionHistoryPage.mockImplementation((_accountId: string, params) => {
       if (params?.direction === 'INCOMING') return fastIncoming.promise
       return slowAll.promise
     })
@@ -183,6 +182,7 @@ describe('ActivityPage', () => {
 
     mockedApi.transactionHistoryPage.mockReset()
     mockedApi.transactionHistoryPage.mockImplementation((accountId: string) => {
+      void accountId
       if (accountId === 'acc-b') return fastB.promise
       return slowA.promise
     })

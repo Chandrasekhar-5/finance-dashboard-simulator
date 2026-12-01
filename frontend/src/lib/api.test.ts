@@ -48,7 +48,7 @@ beforeEach(() => {
   lastUrl = undefined
   mockResponse = emptyResponse(200)
 
-  global.fetch = mockFetch
+  window.fetch = mockFetch
   mockFetch.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     lastUrl = typeof input === 'string' ? input : input.toString()
     lastInit = init
