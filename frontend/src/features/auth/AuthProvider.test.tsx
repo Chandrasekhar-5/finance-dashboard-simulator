@@ -1,0 +1,125 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { AuthProvider, useAuth } from './AuthProvider'
+import { api, authToken } from '@/lib/api'
+import type { User } from '@/types/api'
+
+vi.mock('@/lib/api', () => ({
+  api: {
+    me: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
+    register: vi.fn(),
+  },
+  authToken: { set: vi.fn() },
+  refreshAccessToken: vi.fn(),
+}))
+
+const mockedApi = vi.mocked(api)
+
+const USER: User = { id: 'user-1', email: 'a@b.com', firstName: 'Ada', lastName: 'Lovelace' }
+
+function StatusProbe() {
+  const { user, isLoading, logout } = useAuth()
+  return (
+    <div>
+      <span data-testid="loading">{String(isLoading)}</span>
+      <span data-testid="user">{user ? user.firstName : 'none'}</span>
+      <button onClick={() => void logout()}>sign-out</button>
+    </div>
+  )
+}
+
+function renderProvider() {
+  return render(
+    <AuthProvider>
+      <StatusProbe />
+    </AuthProvider>,
+  )
+}
+
+describe('AuthProvider', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('loads the user on mount when a refresh token is valid', async () => {
+    mockedApi.me.mockResolvedValue(USER)
+
+    renderProvider()
+
+    await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('Ada'))
+  })
+
+  it('sets user to null when refresh fails', async () => {
+    mockedApi.me.mockRejectedValue(new Error('not authenticated'))
+
+    renderProvider()
+
+    await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('none'))
+  })
+
+  describe('logout', () => {
+    it('clears user and token when the server logout succeeds', async () => {
+      mockedApi.me.mockResolvedValue(USER)
+      mockedApi.logout.mockResolvedValue(undefined)
+
+      renderProvider()
+      await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('Ada'))
+
+      await userEvent.click(screen.getByText('sign-out'))
+
+      await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('none'))
+      expect(authToken.set).toHaveBeenCalledWith(null)
+      expect(mockedApi.logout).toHaveBeenCalledTimes(1)
+    })
+
+    it('clears user and token even when the server logout fails', async () => {
+      mockedApi.me.mockResolvedValue(USER)
+      mockedApi.logout.mockRejectedValue(new Error('server unreachable'))
+
+      renderProvider()
+      await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('Ada'))
+
+      await userEvent.click(screen.getByText('sign-out'))
+
+      await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('none'))
+      expect(authToken.set).toHaveBeenCalledWith(null)
+    })
+
+    it('does not throw when the logout request rejects', async () => {
+      mockedApi.me.mockResolvedValue(USER)
+      mockedApi.logout.mockRejectedValue(new Error('server unreachable'))
+
+      renderProvider()
+      await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('Ada'))
+
+      await expect(userEvent.click(screen.getByText('sign-out'))).resolves.not.toThrow()
+      await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('none'))
+    })
+  })
+
+  describe('login', () => {
+    it('stores the access token and loads the user', async () => {
+      mockedApi.login.mockResolvedValue({ userId: 'user-1', accessToken: 'token-123' })
+      mockedApi.me.mockResolvedValue(USER)
+
+      function LoginProbe() {
+        const { login } = useAuth()
+        return <button onClick={() => void login('a@b.com', 'pw')}>do-login</button>
+      }
+
+      render(
+        <AuthProvider>
+          <LoginProbe />
+        </AuthProvider>,
+      )
+
+      await userEvent.click(screen.getByText('do-login'))
+
+      await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('Ada'))
+      expect(authToken.set).toHaveBeenCalledWith('token-123')
+    })
+  })
+})
