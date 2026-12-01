@@ -181,7 +181,7 @@ describe('SecurityPage', () => {
     it('redirects to login after a successful password change', async () => {
       const user = userEvent.setup()
       renderSecurityPage()
-      await screen.findByText(/change password/i)
+      await screen.findByLabelText('Current password')
 
       await fillChangePassword(user)
 
@@ -194,7 +194,7 @@ describe('SecurityPage', () => {
       const user = userEvent.setup()
       mockedApi.changePassword.mockRejectedValue(new Error('Wrong current password'))
       renderSecurityPage()
-      await screen.findByText(/change password/i)
+      await screen.findByLabelText('Current password')
 
       await fillChangePassword(user)
 
@@ -206,7 +206,7 @@ describe('SecurityPage', () => {
     it('rejects a new password equal to the current password', async () => {
       const user = userEvent.setup()
       renderSecurityPage()
-      await screen.findByText(/change password/i)
+      await screen.findByLabelText('Current password')
 
       await user.type(screen.getByLabelText('Current password'), 'SamePass123')
       await user.type(screen.getByLabelText('New password'), 'SamePass123')
