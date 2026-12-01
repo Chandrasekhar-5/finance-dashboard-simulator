@@ -113,6 +113,23 @@ describe('DashboardPage', () => {
     await waitFor(() => expect(screen.getAllByText(/₹1,000.00/).length).toBeGreaterThan(0))
   })
 
+  it('hides balances when the visibility toggle is off and shows them again when on', async () => {
+    mockedApi.accounts.mockResolvedValue([makeAccount('acc-inr', '1000.00', 'INR')])
+
+    renderDashboard()
+    await screen.findAllByText(/CHECKING •••• 1111/i)
+    expect(screen.getAllByText(/₹1,000\.00/).length).toBeGreaterThan(0)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide balance' }))
+
+    // Masked placeholder replaces every rendered balance.
+    expect(screen.queryByText(/₹1,000\.00/)).not.toBeInTheDocument()
+    expect(screen.getAllByText(/••••••/).length).toBeGreaterThan(0)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show balance' }))
+    expect(screen.getAllByText(/₹1,000\.00/).length).toBeGreaterThan(0)
+  })
+
   it('shows transactions for the currently selected account only', async () => {
     mockedApi.accounts.mockResolvedValue([
       makeAccount('acc-inr', '1000.00', 'INR'),

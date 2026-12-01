@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { TransferPage } from './TransferPage'
@@ -193,5 +193,57 @@ describe('TransferPage', () => {
     await user.click(screen.getByRole('button', { name: /confirm & send/i }))
 
     expect(await screen.findByText(/transfer not completed/i)).toBeInTheDocument()
+  })
+
+  it('regenerates the reference when transfer details change after a failed attempt', async () => {
+    const user = userEvent.setup()
+    mockedApi.transfer.mockRejectedValueOnce(new Error('Network error'))
+    renderTransferPage()
+
+    await fillValidForm(user)
+    await user.click(screen.getByRole('button', { name: /confirm & send/i }))
+    expect(await screen.findByText(/network error/i)).toBeInTheDocument()
+
+    // Go back and change the amount — this is now a different logical transfer.
+    await user.click(screen.getByRole('button', { name: /go back/i }))
+    await user.clear(screen.getByLabelText(/^amount$/i))
+    await user.type(screen.getByLabelText(/^amount$/i), '5')
+    await user.click(screen.getByRole('button', { name: /review transfer/i }))
+    await screen.findByRole('dialog')
+    await user.click(screen.getByRole('button', { name: /confirm & send/i }))
+
+    const first = mockedApi.transfer.mock.calls[0]?.[0]?.reference
+    const second = mockedApi.transfer.mock.calls[1]?.[0]?.reference
+    expect(second).toBeTruthy()
+    expect(second).not.toBe(first)
+  })
+
+  it('prevents double submission while a transfer is in flight', async () => {
+    const user = userEvent.setup({ delay: null })
+    let resolveTransfer!: (value: TransferResult) => void
+    mockedApi.transfer.mockImplementation(
+      () => new Promise<TransferResult>(resolve => { resolveTransfer = resolve }),
+    )
+    renderTransferPage()
+
+    await fillValidForm(user)
+    const sendButton = screen.getByRole('button', { name: /confirm & send/i })
+    await user.click(sendButton)
+    await user.click(sendButton)
+    resolveTransfer(TRANSFER_RESULT)
+
+    await screen.findByText(/transfer complete/i)
+    expect(mockedApi.transfer).toHaveBeenCalledTimes(1)
+  })
+
+  it('refreshes account balances after a successful transfer', async () => {
+    const user = userEvent.setup()
+    renderTransferPage()
+
+    await fillValidForm(user)
+    await user.click(screen.getByRole('button', { name: /confirm & send/i }))
+    await screen.findByText(/transfer complete/i)
+
+    await waitFor(() => expect(mockedApi.accounts).toHaveBeenCalledTimes(2))
   })
 })

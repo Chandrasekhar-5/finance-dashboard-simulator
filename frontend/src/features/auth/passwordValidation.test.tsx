@@ -86,6 +86,17 @@ describe('ResetPasswordPage password validation', () => {
     expect(await screen.findByText(/set a new password/i)).toBeInTheDocument()
   })
 
+  it('shows the invalid-link state when no token is present', async () => {
+    render(
+      <MemoryRouter initialEntries={['/reset-password']}>
+        <ResetPasswordPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/invalid reset link/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText('New password')).not.toBeInTheDocument()
+  })
+
   it('shows an error from the server when reset fails', async () => {
     const user = userEvent.setup()
     mockedApi.resetPassword.mockRejectedValue(new Error('Link expired'))
