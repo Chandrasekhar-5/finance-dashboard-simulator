@@ -77,9 +77,9 @@ describe('account-to-transfer navigation', () => {
 
     // Select the savings account, then transfer from it.
     await user.click(await screen.findByRole('button', { name: /SAVINGS/i }))
-    await screen.findByText(/Savings/i)
+    await screen.findByRole('button', { name: /transfer from this account/i })
 
-    const transferButton = await screen.findByRole('button', { name: /transfer from this account/i })
+    const transferButton = screen.getByRole('button', { name: /transfer from this account/i })
     await user.click(transferButton)
 
     // TransferPage renders with acc-b preselected.
