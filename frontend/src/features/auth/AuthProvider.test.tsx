@@ -129,4 +129,88 @@ describe('AuthProvider', () => {
       expect(authToken.set).toHaveBeenCalledWith('token-123')
     })
   })
+
+  describe('completeOAuth', () => {
+    it('sets the access token and loads the user after a successful exchange', async () => {
+      mockedApi.exchangeOAuthTicket.mockResolvedValue({ userId: 'user-1', accessToken: 'oauth-token' })
+      mockedApi.me.mockResolvedValue(USER)
+
+      function OAuthProbe() {
+        const { completeOAuth, user } = useAuth()
+        return (
+          <div>
+            <span data-testid="user">{user?.firstName ?? 'none'}</span>
+            <button onClick={() => void completeOAuth('ticket-1')}>do-oauth</button>
+          </div>
+        )
+      }
+
+      render(
+        <AuthProvider>
+          <OAuthProbe />
+        </AuthProvider>,
+      )
+
+      await userEvent.click(screen.getByText('do-oauth'))
+
+      await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('Ada'))
+      expect(mockedApi.exchangeOAuthTicket).toHaveBeenCalledWith('ticket-1')
+      expect(authToken.set).toHaveBeenCalledWith('oauth-token')
+    })
+
+    it('does not authenticate the user when the exchange fails', async () => {
+      mockedApi.exchangeOAuthTicket.mockRejectedValue(new Error('Ticket expired'))
+
+      function OAuthProbe() {
+        const { completeOAuth, user } = useAuth()
+        return (
+          <div>
+            <span data-testid="user">{user?.firstName ?? 'none'}</span>
+            <button onClick={() => completeOAuth('ticket-1').catch(() => {})}>do-oauth</button>
+          </div>
+        )
+      }
+
+      render(
+        <AuthProvider>
+          <OAuthProbe />
+        </AuthProvider>,
+      )
+
+      await userEvent.click(screen.getByText('do-oauth'))
+
+      await waitFor(() => expect(mockedApi.exchangeOAuthTicket).toHaveBeenCalled())
+      await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('none'))
+      expect(authToken.set).not.toHaveBeenCalled()
+      expect(mockedApi.me).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('register', () => {
+    it('does not authenticate after registration and clears any token', async () => {
+      mockedApi.register.mockResolvedValue(undefined)
+
+      function RegisterProbe() {
+        const { register, user } = useAuth()
+        return (
+          <div>
+            <span data-testid="user">{user?.firstName ?? 'none'}</span>
+            <button onClick={() => void register('Ada', 'Lovelace', 'a@b.com', 'Password123')}>do-register</button>
+          </div>
+        )
+      }
+
+      render(
+        <AuthProvider>
+          <RegisterProbe />
+        </AuthProvider>,
+      )
+
+      await userEvent.click(screen.getByText('do-register'))
+
+      await waitFor(() => expect(mockedApi.register).toHaveBeenCalled())
+      await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('none'))
+      expect(authToken.set).toHaveBeenCalledWith(null)
+    })
+  })
 })
