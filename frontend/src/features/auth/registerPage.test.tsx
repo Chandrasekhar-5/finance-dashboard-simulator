@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { RegisterPage } from './RegisterPage'
 import { AuthProvider } from './AuthProvider'
-import { api } from '@/lib/api'
+import { api, refreshAccessToken } from '@/lib/api'
 
 vi.mock('@/lib/api', () => ({
   api: { register: vi.fn(), login: vi.fn(), me: vi.fn(), logout: vi.fn(), exchangeOAuthTicket: vi.fn() },
@@ -13,6 +13,7 @@ vi.mock('@/lib/api', () => ({
 }))
 
 const mockedApi = vi.mocked(api)
+const mockedRefresh = vi.mocked(refreshAccessToken)
 
 function renderRegisterPage() {
   return render(
@@ -39,7 +40,7 @@ async function submitRegistration(user: ReturnType<typeof userEvent.setup>, pass
 describe('RegisterPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockedApi.refreshAccessToken.mockResolvedValue(null)
+    mockedRefresh.mockResolvedValue(null)
   })
 
   it('requires all fields before submitting (HTML5 validation)', async () => {
@@ -61,7 +62,7 @@ describe('RegisterPage', () => {
 
   it('navigates to email verification after successful registration', async () => {
     const user = userEvent.setup()
-    mockedApi.register.mockResolvedValue(undefined)
+    mockedApi.register.mockResolvedValue({ userId: 'user-1', accessToken: '' })
     renderRegisterPage()
 
     await submitRegistration(user)

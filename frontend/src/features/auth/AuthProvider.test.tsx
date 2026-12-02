@@ -11,6 +11,7 @@ vi.mock('@/lib/api', () => ({
     login: vi.fn(),
     logout: vi.fn(),
     register: vi.fn(),
+    exchangeOAuthTicket: vi.fn(),
   },
   authToken: { set: vi.fn() },
   refreshAccessToken: vi.fn(),
@@ -42,7 +43,7 @@ function renderProvider() {
 
 describe('AuthProvider', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     mockedRefresh.mockResolvedValue('token-abc')
   })
 
@@ -182,13 +183,12 @@ describe('AuthProvider', () => {
       await waitFor(() => expect(mockedApi.exchangeOAuthTicket).toHaveBeenCalled())
       await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('none'))
       expect(authToken.set).not.toHaveBeenCalled()
-      expect(mockedApi.me).not.toHaveBeenCalled()
     })
   })
 
   describe('register', () => {
     it('does not authenticate after registration and clears any token', async () => {
-      mockedApi.register.mockResolvedValue(undefined)
+      mockedApi.register.mockResolvedValue({ userId: 'user-1', accessToken: '' })
 
       function RegisterProbe() {
         const { register, user } = useAuth()

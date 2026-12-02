@@ -79,7 +79,6 @@ describe('account-to-transfer navigation', () => {
     await user.click(await screen.findByRole('button', { name: /SAVINGS/i }))
     await screen.findByText(/Savings/i)
 
-    const detail = screen.getByText(/account details/i).closest('div')
     const transferButton = await screen.findByRole('button', { name: /transfer from this account/i })
     await user.click(transferButton)
 

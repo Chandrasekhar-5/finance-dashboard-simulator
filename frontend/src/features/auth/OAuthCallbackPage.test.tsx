@@ -4,7 +4,7 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { StrictMode } from 'react'
 import { OAuthCallbackPage } from './OAuthCallbackPage'
 import { AuthProvider } from './AuthProvider'
-import { api } from '@/lib/api'
+import { api, refreshAccessToken } from '@/lib/api'
 import type { User } from '@/types/api'
 
 vi.mock('@/lib/api', () => ({
@@ -20,6 +20,7 @@ vi.mock('@/lib/api', () => ({
 }))
 
 const mockedApi = vi.mocked(api)
+const mockedRefresh = vi.mocked(refreshAccessToken)
 
 const USER: User = { id: 'user-1', email: 'a@b.com', firstName: 'Ada', lastName: 'Lovelace' }
 
@@ -46,7 +47,7 @@ function renderCallback(search = '?ticket=valid-ticket', strictMode = false) {
 describe('OAuthCallbackPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockedApi.refreshAccessToken.mockResolvedValue(null)
+    mockedRefresh.mockResolvedValue(null)
     mockedApi.exchangeOAuthTicket.mockResolvedValue({ userId: 'user-1', accessToken: 'oauth-token' })
     mockedApi.me.mockResolvedValue(USER)
   })
