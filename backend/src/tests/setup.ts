@@ -87,8 +87,11 @@ vi.mock('../lib/prisma.js', () => ({
 }));
 
 // Reset all mock state before each test so cases are fully isolated.
+// resetAllMocks (not clearAllMocks): it also drops queued mockResolvedValueOnce
+// responses and persistent implementations, which otherwise bleed across tests
+// when a code path consumes fewer mocked responses than a test queued.
 beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     prismaMock.transaction.aggregate.mockResolvedValue({ _sum: { amount: null } });
     prismaMock.account.findUnique.mockResolvedValue({
         id: 'acc-receiver',
